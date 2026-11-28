@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use App\Jobs\SendOrderConfirmationEmail;
+use Illuminate\Support\Collection;
 
 class OrderService
 {
@@ -142,4 +143,27 @@ class OrderService
             ->findOrFail($orderId);
     }
 
+    public function getTopSellingProducts(
+        string $dateFrom,
+        string $dateTo
+    ): Collection {
+        return DB::table('order_items')
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->join('products', 'products.id', '=', 'order_items.product_id')
+            ->whereIn('orders.status', ['paid', 'shipped'])
+            ->whereBetween('orders.created_at', [
+                $dateFrom . ' 00:00:00',
+                $dateTo . ' 23:59:59',
+            ])
+            ->select(
+                'products.id',
+                'products.name',
+                DB::raw('SUM(order_items.quantity) as total_quantity_sold'),
+                DB::raw('SUM(order_items.line_total) as total_revenue')
+            )
+            ->groupBy('products.id', 'products.name')
+            ->orderByDesc('total_quantity_sold')
+            ->limit(5)
+            ->get();
+    }
 }
