@@ -32,12 +32,12 @@ class PaymentWebhookController extends Controller
             $secret
         );
 
-        return response()->json([
-                'success' => false,
-                'message' => 'Webhook secret is not configured.',
-                'e' => $expectedSignature,
-                'c' => $signature,
-            ], 500);
+        // return response()->json([
+        //         'success' => false,
+        //         'message' => 'Webhook secret is not configured.',
+        //         'e' => $expectedSignature,
+        //         'c' => $signature,
+        //     ], 500);
 
         if (
             ! is_string($signature) ||
