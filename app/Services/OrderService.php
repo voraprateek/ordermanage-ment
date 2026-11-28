@@ -9,15 +9,17 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use App\Jobs\SendOrderConfirmationEmail;
 
 class OrderService
 {
     /**
      * @param array<int, array{product_id: int, quantity: int}> $items
      */
+    
     public function placeOrder(User $user, array $items): Order
     {
-        return DB::transaction(function () use ($user, $items): Order {
+        $order = DB::transaction(function () use ($user, $items): Order {
 
             $productIds = array_column($items, 'product_id');
 
@@ -46,9 +48,10 @@ class OrderService
                     ]);
                 }
 
-                // Convert decimal price into integer paise.
                 $priceParts = explode('.', (string) $product->price);
+
                 $rupees = (int) ($priceParts[0] ?? 0);
+
                 $paise = (int) str_pad(
                     substr($priceParts[1] ?? '00', 0, 2),
                     2,
@@ -99,6 +102,16 @@ class OrderService
 
             return $order->load('items.product');
         });
+
+        // This executes only after the transaction commits.
+        \Log::info('Order created successfully.', [
+            'order_id' => $order->id,
+        ]);
+
+        // Dispatch confirmation email job.
+        SendOrderConfirmationEmail::dispatch($order->id);
+
+        return $order;
     }
 
     /**
